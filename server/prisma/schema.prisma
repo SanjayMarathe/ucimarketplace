@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model admin_logs {
+  id         Int       @id @default(autoincrement())
+  admin_id   String?   @db.Uuid
+  action     String?
+  details    Json?
+  created_at DateTime? @default(now()) @db.Timestamp(6)
+  users      users?    @relation(fields: [admin_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model conversations {
+  id                                   String     @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  buyer_id                             String?    @db.Uuid
+  seller_id                            String?    @db.Uuid
+  listing_id                           String?    @db.Uuid
+  created_at                           DateTime?  @default(now()) @db.Timestamp(6)
+  users_conversations_buyer_idTousers  users?     @relation("conversations_buyer_idTousers", fields: [buyer_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  listings                             listings?  @relation(fields: [listing_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_conversations_seller_idTousers users?     @relation("conversations_seller_idTousers", fields: [seller_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  messages                             messages[]
+
+  @@unique([buyer_id, seller_id, listing_id])
+}
+
+model listing_photos {
+  id          String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  listing_id  String?   @db.Uuid
+  photo_url   String
+  uploaded_at DateTime? @default(now()) @db.Timestamp(6)
+  listings    listings? @relation(fields: [listing_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model listings {
+  id             String           @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  user_id        String?          @db.Uuid
+  title          String
+  description    String
+  category       String?
+  price          Decimal          @db.Decimal(10, 2)
+  location       String?          @default("UCI campus")
+  is_active      Boolean?         @default(true)
+  created_at     DateTime?        @default(now()) @db.Timestamp(6)
+  updated_at     DateTime?        @default(now()) @db.Timestamp(6)
+  conversations  conversations[]
+  listing_photos listing_photos[]
+  users          users?           @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  payments       payments[]
+  reports        reports[]
+}
+
+model messages {
+  id              String         @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  conversation_id String?        @db.Uuid
+  sender_id       String?        @db.Uuid
+  content         String
+  sent_at         DateTime?      @default(now()) @db.Timestamp(6)
+  is_read         Boolean?       @default(false)
+  conversations   conversations? @relation(fields: [conversation_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users           users?         @relation(fields: [sender_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  id                              String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  buyer_id                        String?   @db.Uuid
+  seller_id                       String?   @db.Uuid
+  listing_id                      String?   @db.Uuid
+  amount                          Decimal?  @db.Decimal(10, 2)
+  method                          String?
+  status                          String?   @default("pending")
+  created_at                      DateTime? @default(now()) @db.Timestamp(6)
+  users_payments_buyer_idTousers  users?    @relation("payments_buyer_idTousers", fields: [buyer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  listings                        listings? @relation(fields: [listing_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_payments_seller_idTousers users?    @relation("payments_seller_idTousers", fields: [seller_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model ratings {
+  id                               String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  reviewer_id                      String?   @db.Uuid
+  reviewee_id                      String?   @db.Uuid
+  rating                           Int?
+  comment                          String?
+  created_at                       DateTime? @default(now()) @db.Timestamp(6)
+  users_ratings_reviewee_idTousers users?    @relation("ratings_reviewee_idTousers", fields: [reviewee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_ratings_reviewer_idTousers users?    @relation("ratings_reviewer_idTousers", fields: [reviewer_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model reports {
+  id                                  String    @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  reporter_id                         String?   @db.Uuid
+  target_user_id                      String?   @db.Uuid
+  listing_id                          String?   @db.Uuid
+  reason                              String?
+  created_at                          DateTime? @default(now()) @db.Timestamp(6)
+  resolved                            Boolean?  @default(false)
+  listings                            listings? @relation(fields: [listing_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  users_reports_reporter_idTousers    users?    @relation("reports_reporter_idTousers", fields: [reporter_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  users_reports_target_user_idTousers users?    @relation("reports_target_user_idTousers", fields: [target_user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model users {
+  id                                           String          @id @default(dbgenerated("uuid_generate_v4()")) @db.Uuid
+  email                                        String          @unique
+  password_hash                                String?
+  name                                         String
+  year                                         String?
+  major                                        String?
+  profile_pic                                  String?
+  student_id_verified                          Boolean?        @default(false)
+  is_admin                                     Boolean?        @default(false)
+  is_banned                                    Boolean?        @default(false)
+  created_at                                   DateTime?       @default(now()) @db.Timestamp(6)
+  updated_at                                   DateTime?       @default(now()) @db.Timestamp(6)
+  admin_logs                                   admin_logs[]
+  conversations_conversations_buyer_idTousers  conversations[] @relation("conversations_buyer_idTousers")
+  conversations_conversations_seller_idTousers conversations[] @relation("conversations_seller_idTousers")
+  listings                                     listings[]
+  messages                                     messages[]
+  payments_payments_buyer_idTousers            payments[]      @relation("payments_buyer_idTousers")
+  payments_payments_seller_idTousers           payments[]      @relation("payments_seller_idTousers")
+  ratings_ratings_reviewee_idTousers           ratings[]       @relation("ratings_reviewee_idTousers")
+  ratings_ratings_reviewer_idTousers           ratings[]       @relation("ratings_reviewer_idTousers")
+  reports_reports_reporter_idTousers           reports[]       @relation("reports_reporter_idTousers")
+  reports_reports_target_user_idTousers        reports[]       @relation("reports_target_user_idTousers")
+}
